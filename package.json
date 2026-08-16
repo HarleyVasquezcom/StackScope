@@ -5,12 +5,15 @@
   "description": "StackScope — a local technology detector for pages served from http://127.0.0.1: meta generator, known script srcs and inline markers, plus data-* attributes; with match confidence and JSON export. Everything runs locally, on the page's own DOM.",
   "type": "module",
   "scripts": {
+    "test": "node --test tests/unit/",
+    "coverage": "node --test --experimental-test-coverage tests/unit/",
     "probe": "node tests/probe.mjs",
     "zip": "node tools/zip.mjs",
     "gen-icons": "node tools/gen-icons.mjs"
   },
   "devDependencies": {
     "archiver": "^7.0.1",
+    "jsdom": "^24.1.3",
     "puppeteer": "^25.7.0"
   }
 }
