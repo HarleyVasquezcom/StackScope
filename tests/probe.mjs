@@ -1,17 +1,15 @@
 import fs from 'fs';
-import path from 'path';
 import http from 'http';
 import puppeteer from 'puppeteer';
 
-import { fileURLToPath } from 'url';
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { ROOT as EXT, fromRoot } from '../tools/paths.mjs';
 
-const EXT = path.resolve(__dirname, '..');
 const CHROME = process.env.PROBE_CHROME || null;
 const DEPLOY_URL = (process.env.STACKSCOPE_DEPLOY_URL || '').replace(/\/+$/, '');
 const EXT_FWD = EXT.replace(/\\/g, '/');
 const EXTNAME = 'StackScope';
-const FIXTURE = fs.readFileSync(path.join(EXT, 'tests', 'fixtures', 'site.html'), 'utf8');
+const FIXTURE = fs.readFileSync(fromRoot('tests', 'fixtures', 'site.html'), 'utf8');
+const LANGS = ['en', 'es', 'fr', 'pt', 'it', 'de'];
 
 const EXPECTED_LABELS = {
   tagline: {
@@ -73,6 +71,19 @@ const getAll = async (p) => (await p.evaluate(() => chrome.storage.local.get(nul
 const safeClose = (p) => {
   if (p && !p.isClosed()) p.close().catch(() => {});
 };
+const trackErrors = (p, describe = (err) => 'page:' + err.message) => {
+  const errors = [];
+  p.on('pageerror', (err) => errors.push(describe(err)));
+  p.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push('console:' + msg.text());
+  });
+  return errors;
+};
+const scanForResult = async (p) => {
+  await p.evaluate(() => { window.__lastResult = null; });
+  await p.evaluate(() => document.getElementById('goBtn').click());
+  return waitFor(async () => (await p.evaluate(() => window.__lastResult || null)), 15000);
+};
 
 console.log('StackScope probe (extension: ' + EXT + ')');
 
@@ -99,7 +110,7 @@ const SITE_PAGE = 'http://127.0.0.1:' + PORT + '/site.html';
 // ---------- BASELINE ----------
 console.log('baseline');
 {
-  const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
+  const m = JSON.parse(fs.readFileSync(fromRoot('manifest.json'), 'utf8'));
   check('manifest_version 3', m.manifest_version === 3, JSON.stringify(m.manifest_version));
   check('minimal permissions (storage + clipboardWrite)', JSON.stringify([...(m.permissions || [])].sort()) === JSON.stringify(['clipboardWrite', 'storage']), JSON.stringify(m.permissions));
   check('no host_permissions', !m.host_permissions, JSON.stringify(m.host_permissions || []));
@@ -122,14 +133,14 @@ let popupErrors = [];
 let pageErrors = [];
 try {
   {
-    const i18nRaw = fs.readFileSync(path.join(EXT, 'i18n.js'), 'utf8');
-    check('i18n has 6 languages', ['en', 'es', 'fr', 'pt', 'it', 'de'].every((l) => i18nRaw.includes(l + ': {')), '');
-    check('landing index exists', fs.existsSync(path.join(EXT, 'landing', 'index.html')));
+    const i18nRaw = fs.readFileSync(fromRoot('i18n.js'), 'utf8');
+    check('i18n has 6 languages', LANGS.every((l) => i18nRaw.includes(l + ': {')), '');
+    check('landing index exists', fs.existsSync(fromRoot('landing', 'index.html')));
     for (const n of ['icon16.png', 'icon48.png', 'icon128.png']) {
-      const pth = path.join(EXT, 'icons', n);
+      const pth = fromRoot('icons', n);
       check('icon ' + n + ' exists', fs.existsSync(pth) && fs.statSync(pth).size > 0, '');
     }
-    const zipPkg = fs.readFileSync(path.join(EXT, 'package.json'), 'utf8');
+    const zipPkg = fs.readFileSync(fromRoot('package.json'), 'utf8');
     check('package.json has archiver + puppeteer', zipPkg.includes('archiver') && zipPkg.includes('puppeteer'), '');
   }
 
@@ -149,22 +160,14 @@ try {
   await reg.close();
 
   // ---------- POPUP ----------
-  popupErrors = [];
   popup = await browser.newPage();
-  popup.on('pageerror', (err) => popupErrors.push('page:' + err.message));
-  popup.on('console', (msg) => {
-    if (msg.type() === 'error') popupErrors.push('console:' + msg.text());
-  });
+  popupErrors = trackErrors(popup);
   await popup.goto(currentUrl, { waitUntil: 'load' });
   await sleep(600);
 
   // ---------- FIXTURE PAGE ----------
-  pageErrors = [];
   page = await browser.newPage();
-  page.on('pageerror', (err) => pageErrors.push('page:' + err.message + ' @ ' + String(err.stack || '').split('\n')[1]));
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') pageErrors.push('console:' + msg.text());
-  });
+  pageErrors = trackErrors(page, (err) => 'page:' + err.message + ' @ ' + String(err.stack || '').split('\n')[1]);
   await page.goto(SITE_PAGE, { waitUntil: 'load' });
   await page.bringToFront();
   await sleep(600);
@@ -172,12 +175,7 @@ try {
   // ---------- SCAN + RESULT ----------
   console.log('scan');
   {
-    await popup.evaluate(() => { window.__lastResult = null; });
-    await popup.evaluate(() => document.getElementById('goBtn').click());
-    const r = await waitFor(async () => {
-      const v = await popup.evaluate(() => window.__lastResult || null);
-      return v;
-    }, 15000);
+    const r = await scanForResult(popup);
     check('scan returns a result', !!r && Array.isArray(r.result && r.result.found), JSON.stringify(r && r.result && r.result.count));
     if (r && r.result) {
       const found = r.result.found;
@@ -212,8 +210,7 @@ try {
   // ---------- I18N LOOP ----------
   console.log('i18n loop');
   {
-    const langs = ['en', 'es', 'fr', 'pt', 'it', 'de'];
-    for (const code of langs) {
+    for (const code of LANGS) {
       await popup.evaluate((c) => chrome.storage.local.set({ 'st:lang': c }), code);
       await popup.reload();
       await sleep(400);
@@ -234,12 +231,7 @@ try {
       check('language ' + code + ': selector shows the language', els.selectLang === code, els.selectLang);
     }
     await popup.evaluate(() => chrome.storage.local.set({ 'st:lang': 'en' }));
-    await popup.evaluate(() => { window.__lastResult = null; });
-    await popup.evaluate(() => document.getElementById('goBtn').click());
-    const r = await waitFor(async () => {
-      const v = await popup.evaluate(() => window.__lastResult || null);
-      return v;
-    }, 15000);
+    const r = await scanForResult(popup);
     if (r && r.result) {
       const noneEl = await popup.evaluate(() => document.querySelector('.empty') ? true : null);
       check('re-scanned after i18n loop still works', r.result.count >= 5, JSON.stringify(r.result && r.result.count));
@@ -261,13 +253,13 @@ try {
   // ---------- ZIP / LANDING ----------
   console.log('zip & landing');
   {
-    const zipP = path.join(EXT, 'dist', 'stackscope.zip');
-    const landZipP = path.join(EXT, 'landing', 'stackscope.zip');
+    const zipP = fromRoot('dist', 'stackscope.zip');
+    const landZipP = fromRoot('landing', 'stackscope.zip');
     check('dist zip exists', fs.existsSync(zipP) && fs.statSync(zipP).size > 0, '');
     check('landing zip copy exists', fs.existsSync(landZipP) && fs.statSync(landZipP).size > 0, '');
     check('dist and landing zips byte-identical', fs.existsSync(zipP) && fs.existsSync(landZipP) && fs.readFileSync(zipP).equals(fs.readFileSync(landZipP)), '');
-    const landingRaw = fs.readFileSync(path.join(EXT, 'landing', 'index.html'), 'utf8');
-    for (const l of ['en', 'es', 'fr', 'pt', 'it', 'de']) {
+    const landingRaw = fs.readFileSync(fromRoot('landing', 'index.html'), 'utf8');
+    for (const l of LANGS) {
       check('landing i18n has language ' + l, landingRaw.includes(l + ': {'), '');
     }
     check('landing credits LinkedIn', landingRaw.includes('linkedin.com/in/harleyvasquez/'), '');
@@ -278,11 +270,7 @@ try {
   if (DEPLOY_URL) {
     console.log('deployed landing');
     const dl = await browser.newPage();
-    const dle = [];
-    dl.on('pageerror', (err) => dle.push('page:' + err.message));
-    dl.on('console', (msg) => {
-      if (msg.type() === 'error') dle.push('console:' + msg.text());
-    });
+    trackErrors(dl);
     let dlOk = false;
     try {
       const resp = await dl.goto(DEPLOY_URL, { waitUntil: 'domcontentloaded', timeout: 25000 });

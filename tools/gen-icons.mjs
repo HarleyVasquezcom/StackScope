@@ -1,19 +1,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { fileURLToPath } from 'node:url';
+import { fromRoot } from './paths.mjs';
+
+const copyPixel = (dst, di, src, si) => {
+  dst[di] = src[si];
+  dst[di + 1] = src[si + 1];
+  dst[di + 2] = src[si + 2];
+  dst[di + 3] = src[si + 3];
+};
 
 const png = (w, h, rgba) => {
   const raw = Buffer.alloc((w * 4 + 1) * h);
   for (let y = 0; y < h; y++) {
     raw[y * (w * 4 + 1)] = 0;
     for (let x = 0; x < w; x++) {
-      const i = y * (w * 4 + 1) + 1 + x * 4;
-      const j = (y * w + x) * 4;
-      raw[i] = rgba[j];
-      raw[i + 1] = rgba[j + 1];
-      raw[i + 2] = rgba[j + 2];
-      raw[i + 3] = rgba[j + 3];
+      copyPixel(raw, y * (w * 4 + 1) + 1 + x * 4, rgba, (y * w + x) * 4);
     }
   }
   const ihdr = Buffer.alloc(13);
@@ -63,27 +65,20 @@ function fillRound(cx, cy, rx, ry, color) {
   }
 }
 
+function fillCircle(cx, cy, r, color) {
+  fillRound(cx, cy, r, r, color);
+}
+
 fillRound(64, 64, 60, 60, DARK);
 fillRound(64, 54, 42, 26, LIGHT);
 fillRound(64, 54, 34, 18, DARK);
 fillCircle(52, 48, 5, VIOLET);
 fillCircle(76, 48, 5, VIOLET);
 fillCircle(64, 66, 4, LIGHT);
-
-function fillCircle(cx, cy, r, color) {
-  for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) {
-    for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
-      const dx = x + 0.5 - cx;
-      const dy = y + 0.5 - cy;
-      if (dx * dx + dy * dy <= r * r) px(x, y, color[0], color[1], color[2]);
-    }
-  }
-}
-
 fillCircle(64, 88, 12, VIOLET);
 fillCircle(64, 88, 7, DARK);
 
-const outDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'icons');
+const outDir = fromRoot('icons');
 fs.mkdirSync(outDir, { recursive: true });
 for (const [size, name] of [[16, 'icon16.png'], [48, 'icon48.png'], [128, 'icon128.png']]) {
   const scaled = Buffer.alloc(size * size * 4);
@@ -91,12 +86,7 @@ for (const [size, name] of [[16, 'icon16.png'], [48, 'icon48.png'], [128, 'icon1
     for (let x = 0; x < size; x++) {
       const sx = Math.min(S - 1, Math.floor((x * S) / size));
       const sy = Math.min(S - 1, Math.floor((y * S) / size));
-      const si = (sy * S + sx) * 4;
-      const di = (y * size + x) * 4;
-      scaled[di] = img[si];
-      scaled[di + 1] = img[si + 1];
-      scaled[di + 2] = img[si + 2];
-      scaled[di + 3] = img[si + 3];
+      copyPixel(scaled, (y * size + x) * 4, img, (sy * S + sx) * 4);
     }
   }
   fs.writeFileSync(path.join(outDir, name), png(size, size, scaled));

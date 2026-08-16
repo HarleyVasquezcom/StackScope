@@ -140,10 +140,14 @@ function __stDict(lang) {
   return I18N[lang] || I18N[FALLBACK];
 }
 
+function __stLookup(dict, key) {
+  const v = dict[key];
+  return typeof v === 'string' ? v : (I18N[FALLBACK][key] || key);
+}
+
 function __stT(key, lang, params) {
   const d = __stDict(lang || CURRENT || FALLBACK);
-  let v = d[key];
-  if (typeof v !== 'string') v = I18N[FALLBACK][key] || key;
+  let v = __stLookup(d, key);
   if (params && typeof params === 'object') {
     for (const k of Object.keys(params)) v = v.split('{{' + k + '}}').join(String(params[k]));
   }
@@ -156,8 +160,7 @@ async function __stApply(root) {
   root = root || document;
   for (const el of root.querySelectorAll('[data-i18n], [data-i18n-title]')) {
     const k = el.getAttribute('data-i18n') || el.getAttribute('data-i18n-title');
-    let v = d[k];
-    if (typeof v !== 'string') v = I18N[FALLBACK][k] || k;
+    const v = __stLookup(d, k);
     const t = el.tagName.toLowerCase();
     if (t === 'input' || t === 'textarea') el.placeholder = v;
     else if (el.hasAttribute('data-i18n-title')) el.title = v;
