@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="StackScope — a browser extension that reads a page's own DOM and reports which technologies (meta generators, known script srcs, inline markers, data-* attributes) are present, with a confidence score, in your chosen language. Everything runs locally on 127.0.0.1.">
+  <title>StackScope</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔍</text></svg>">
+  <style>
+    :root {
+      --bg: #0b1020; --panel: #161c2e; --fg: #e4e8f3; --muted: #8b94ad;
+      --accent: #7c49ee; --accent2: #22c58e; --border: #2a324a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.5; min-height: 100vh; }
+    header { padding: 28px 20px 16px; text-align: center; border-bottom: 1px solid var(--border); }
+    header img { height: 48px; width: 48px; vertical-align: middle; filter: drop-shadow(0 0 6px var(--accent)); }
+    .hero { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    h1 { font-size: 1.7rem; font-weight: 700; }
+    .hero span { color: var(--accent); }
+    p.tag { color: var(--muted); margin: 8px 0 2px; font-size: 1.05rem; }
+    .i18n-credit { color: var(--muted); font-size: .85rem; margin-bottom: 6px; }
+    main { max-width: 780px; margin: 0 auto; padding: 28px 18px 44px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; margin-bottom: 18px; }
+    .download { display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(90deg, var(--accent), #6366f1); color: #fff; border: none; border-radius: 12px; padding: 12px 18px; font-size: 1.05rem; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .download:hover { filter: brightness(1.08); }
+    .how { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+    .step { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+    .step .n { color: var(--accent); font-weight: 700; font-size: 1.2rem; }
+    ul { list-style: none; padding-left: 0; }
+    li { padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: .92rem; }
+    li.meta { color: var(--accent2); }
+    .honest { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border); color: var(--muted); font-size: .82rem; text-align: center; }
+    footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 18px; border-top: 1px solid var(--border); }
+    a { color: var(--accent); }
+    select { background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+    @media (max-width: 600px) { h1 { font-size: 1.4rem; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hero">
+      <img src="icon.png" alt="StackScope">
+      <h1>Stack<span>Scope</span></h1>
+    </div>
+    <p class="tag" data-i18n="tagline">local technology detector — signatures in the DOM</p>
+    <p class="i18n-credit">Built by <a href="https://www.linkedin.com/in/harleyvasquez/">Harley Vásquez</a> · <span data-i18n="langLabel">Language:</span>
+      <select data-i18n-lang onchange="setLang(this.value)">
+        <option value="en">English</option>
+        <option value="es">Español</option>
+        <option value="fr">Français</option>
+        <option value="pt">Português</option>
+        <option value="it">Italiano</option>
+        <option value="de">Deutsch</option>
+      </select>
+    </p>
+  </header>
+
+  <main>
+    <div class="card" style="text-align:center">
+      <h2 data-i18n="install" style="font-size:1.2rem;margin-bottom:12px">Install the extension</h2>
+      <p style="color:var(--muted);margin-bottom:14px" data-i18n="installNote">Drag &amp; drop <code>stackscope.zip</code> onto <code>chrome://extensions</code> (Developer mode on).</p>
+      <a class="download" href="stackscope.zip" download><span data-i18n="download">Download StackScope</span> <span style="opacity:.7">(~30 KB)</span></a>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="how" style="font-size:1.1rem;margin-bottom:12px">How it works</h2>
+      <div class="how">
+        <div class="step"><div class="n">1</div> <div data-i18n="step1">Read the page's DOM</div></div>
+        <div class="step"><div class="n">2</div> <div data-i18n="step2">Match meta, scripts &amp; markers</div></div>
+        <div class="step"><div class="n">3</div> <div data-i18n="step3">Score confidence &amp; list results</div></div>
+        <div class="step"><div class="n">4</div> <div data-i18n="step4">Export to clipboard as JSON</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="detects" style="font-size:1.1rem;margin-bottom:12px">What it detects</h2>
+      <ul>
+        <li class="meta" data-i18n="d1">&lt;meta name="generator"&gt; — e.g. Gatsby, Next.js, WordPress (confidence 1.00)</li>
+        <li data-i18n="d2">known &lt;script src&gt; substrings — React, jQuery, Vue, Tailwind, Angular, Vite, Bootstrap (0.85)</li>
+        <li data-i18n="d3">inline JS markers — __NEXT_DATA__, __NUXT__, dataLayer, gtag, webpack… (0.90)</li>
+        <li data-i18n="d4">data-* attributes — data-theme, data-framework, data-app… (0.45)</li>
+      </ul>
+      <p class="honest" data-i18n="honest">StackScope ships zero telemetry: it inspects pages served from <code>http://127.0.0.1/*</code> only, never sends data off-host, and never reads or writes anything outside that sandbox.</p>
+    </div>
+  </main>
+
+  <footer>
+    <p>StackScope · <a href="https://github.com/HarleyVasquezcom/StackScope">GitHub</a> · <a href="https://vercel.com">Deployed on Vercel</a></p>
+    <p style="margin-top:6px"><a href="https://opencollective.com">Supporting open source — one tool at a time</a></p>
+  </footer>
+
+  <script>
+    const I18N = {
+      en: {
+        tagline: 'local technology detector — signatures in the DOM', install: 'Install the extension', installNote: 'Drag & drop <code>stackscope.zip</code> onto <code>chrome://extensions</code> (Developer mode on).',
+        download: 'Download StackScope', how: 'How it works', step1: 'Read the page\'s DOM', step2: 'Match meta, scripts & markers', step3: 'Score confidence & list results', step4: 'Export to clipboard as JSON',
+        detects: 'What it detects', d1: '<meta name="generator"> — e.g. Gatsby, Next.js, WordPress (confidence 1.00)', d2: 'known <script src> substrings — React, jQuery, Vue, Tailwind, Angular, Vite, Bootstrap (0.85)',
+        d3: 'inline JS markers — __NEXT_DATA__, __NUXT__, dataLayer, gtag, webpack… (0.90)', d4: 'data-* attributes — data-theme, data-framework, data-app… (0.45)',
+        honest: 'StackScope ships zero telemetry: it inspects pages served from <code>http://127.0.0.1/*</code> only, never sends data off-host, and never reads or writes anything outside that sandbox.',
+        langLabel: 'Language:'
+      },
+      es: {
+        tagline: 'detector de tecnologías local — firmas en el DOM', install: 'Instalar la extensión', installNote: 'Arrastra <code>stackscope.zip</code> a <code>chrome://extensions</code> (activar modo desarrollador).',
+        download: 'Descargar StackScope', how: 'Cómo funciona', step1: 'Leer el DOM de la página', step2: 'Comparar meta, scripts y marcadores', step3: 'Puntar confianza y listar resultados', step4: 'Exportar al portapapeles como JSON',
+        detects: 'Qué detecta', d1: '<meta name="generator"> — p. ej. Gatsby, Next.js, WordPress (confianza 1.00)', d2: 'subcadenas <script src> conocidas — React, jQuery, Vue, Tailwind, Angular, Vite, Bootstrap (0.85)',
+        d3: 'marcadores JS inline — __NEXT_DATA__, __NUXT__, dataLayer, gtag, webpack… (0.90)', d4: 'atributos data-* — data-theme, data-framework, data-app… (0.45)',
+        honest: 'StackScope no incluye telemetría: inspecciona páginas de <code>http://127.0.0.1/*</code> únicamente, nunca envía datos fuera del host y nunca lee ni escribe nada fuera de ese sandbox.', langLabel: 'Idioma:'
+      },
+      fr: {
+        tagline: 'détecteur de technologies local — signatures dans le DOM', install: 'Installer l’extension', installNote: 'Glissez <code>stackscope.zip</code> sur <code>chrome://extensions</code> (mode développeur activé).',
+        download: 'Télécharger StackScope', how: 'Fonctionnement', step1: 'Lire le DOM de la page', step2: 'Correspondre les méta, scripts et marqueurs', step3: 'Noter la confiance et lister les résultats', step4: 'Exporter dans le presse-papiers en JSON',
+        detects: 'Détecte', d1: '<meta name="generator"> — ex. Gatsby, Next.js, WordPress (confiance 1.00)', d2: 'sous-chaines <script src> connues — React, jQuery, Vue, Tailwind, Angular, Vite, Bootstrap (0.85)',
+        d3: 'marqueurs JS en ligne — __NEXT_DATA__, __NUXT__, dataLayer, gtag, webpack… (0.90)', d4: 'attributs data-* — data-theme, data-framework, data-app… (0.45)',
+        honest: 'StackScope ne contient aucune télémétrie : il inspecte uniquement les pages servies depuis <code>http://127.0.0.1/*</code>, n’envoie jamais de données et n’accède à rien en dehors de cette sandbox.', langLabel: 'Langue :'
+      },
+      pt: {
+        tagline: 'detector de tecnologias local — assinaturas no DOM', install: 'Instalar a extensão', installNote: 'Arraste <code>stackscope.zip</code> para <code>chrome://extensions</code> (modo desenvolvedor ativado).',
+        download: 'Baixar StackScope', how: 'Como funciona', step1: 'Ler o DOM da página', step2: 'Corresponder meta, scripts e marcadores', step3: 'Pontuar confiança e listar resultados', step4: 'Exportar para a área de transferência como JSON',
+        detects: 'Detecta', d1: '<meta name="generator"> — ex. Gatsby, Next.js, WordPress (confiança 1.00)', d2: 'substrings <script src> conhecidos — React, jQuery, Vue, Tailwind, Angular, Vite, Bootstrap (0.85)',
+        d3: 'marcadores JS inline — __NEXT_DATA__, __NUXT_, dataLayer, gtag, webpack… (0.90)', d4: 'atributos data-* — data-theme, data-framework, data-app… (0.45)',
+        honest: 'StackScope não tem telemetria: inspeciona apenas páginas de <code>http://127.0.0.1/*</code>, nunca envia dados e nunca lê ou escreve fora deste sandbox.', langLabel: 'Idioma:'
+      },
+      it: {
+        tagline: 'rilevatore di tecnologie locale — firme nel DOM', install: 'Installa l’estensione', installNote: 'Trascina <code>stackscope.zip</code> su <code>chrome://extensions</code> (modalità sviluppatore attiva).',
+        download: 'Scarica StackScope', how: 'Come funziona', step1: 'Leggi il DOM della pagina', step2: 'Corrispondi meta, script e marcatori', step3: 'Assegna confidenza e mostra risultati', step4: 'Esporta negli appunti come JSON',
+        detects: 'Rileva', d1: '<meta name="generator"> — es. Gatsby, Next.js, WordPress (confidenza 1.00)', d2: 'sottocadenze <script src> note — React, jQuery, Vue, Tailwind, Angular, Vite, Bootstrap (0.85)',
+        d3: 'marcatori JS inline — __NEXT_DATA__, __NUXT__, dataLayer, gtag, webpack… (0.90)', d4: 'attributi data-* — data-theme, data-framework, data-app… (0.45)',
+        honest: 'StackScope non raccoglie telemetria: analizza esclusivamente pagine da <code>http://127.0.0.1/*</code>, non invia dati e non accede a nulla al di fuori di questo sandbox.', langLabel: 'Lingua:'
+      },
+      de: {
+        tagline: 'lokaler Technologiedetektor — Signaturen im DOM', install: 'Erweiterung installieren', installNote: 'Ziehen Sie <code>stackscope.zip</code> auf <code>chrome://extensions</code> (Entwicklermodus an).',
+        download: 'StackScope herunterladen', how: 'Funktionsweise', step1: 'DOM der Seite lesen', step2: 'Meta, Skripte & Marker abgleichen', step3: 'Konfidenz berechnen & Ergebnisse auflisten', step4: 'Als JSON in Zwischenablage exportieren',
+        detects: 'Erkennt', d1: '<meta name="generator"> — z. B. Gatsby, Next.js, WordPress (Konfidenz 1.00)', d2: 'bekannte <script src>-Substringe — React, jQuery, Vue, Tailwind, Angular, Vite, Bootstrap (0.85)',
+        d3: 'Inline-JS-Markierungen — __NEXT_DATA__, __NUXT__, dataLayer, gtag, webpack… (0.90)', d4: 'data-*-Attribute — data-theme, data-framework, data-app… (0.45)',
+        honest: 'StackScope sendet keine Telemetrie: es werden nur Seiten von <code>http://127.0.0.1/*</code> analysiert, nie werden Daten außerhalb des Hosts übertragen.', langLabel: 'Sprache:'
+      }
+    };
+    const LANG = I18N[localStorage.getItem('stackscope.landingLang') || 'en'] || I18N.en;
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (LANG[key]) { el.innerHTML = LANG[key]; }
+    });
+    const sel = document.querySelector('[data-i18n-lang]');
+    if (sel) sel.value = (localStorage.getItem('stackscope.landingLang') || 'en');
+    window.setLang = function (v) {
+      localStorage.setItem('stackscope.landingLang', v);
+      const lang = I18N[v] || I18N.en;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (lang[key]) { el.innerHTML = lang[key]; }
+      });
+      if (sel) sel.value = v;
+    };
+  </script>
+</body>
+</html>

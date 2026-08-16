@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>StackScope</title>
+<style>
+  body { width: 320px; margin: 0; font: 13px/1.45 system-ui, sans-serif; color: #1a2030; background: #f7f8fa; }
+  header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #161b26; color: #fff; }
+  header .t { font-weight: 700; letter-spacing: .4px; }
+  header .tag { opacity: .7; font-size: 11px; }
+  header select { margin-left: auto; background: #232a3a; color: #fff; border: 1px solid #3a4152; border-radius: 6px; font-size: 11px; padding: 2px 4px; }
+  section { padding: 10px 12px; border-bottom: 1px solid #e3e6ec; }
+  .btn { background: #7c3aed; color: #fff; border: 0; border-radius: 7px; padding: 7px 12px; font: 600 12px/1 system-ui; cursor: pointer; width: 100%; }
+  .btn:disabled { opacity: .55; }
+  .row { display: flex; gap: 6px; }
+  .row .btn { flex: 1; }
+  .btn.ghost { background: transparent; border: 1px solid #c5ccd8; color: #27334a; }
+  #status { color: #5a6273; font-size: 12px; margin: 8px 0 0; min-height: 16px; }
+  .item { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #e3e6ec; }
+  .name { font-weight: 600; }
+  .kind { color: #7c8494; font-size: 10.5px; text-transform: uppercase; letter-spacing: .3px; }
+  .conf { font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+  .empty { color: #98a0b1; font-size: 12px; }
+  .honest { color: #7c8494; font-size: 11px; border-left: 3px solid #7c3aed; padding-left: 8px; margin: 8px 0 0; }
+  [data-st-dot] { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 4px; vertical-align: middle; }
+  [data-st-dot].hi { background: #16a34a; }
+  [data-st-dot].mid { background: #eab308; }
+  [data-st-dot].low { background: #dc2626; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="t" data-i18n="name">StackScope</div>
+    <div class="tag" data-i18n="tagline">local technology detector — signatures in the DOM</div>
+  </div>
+  <select data-i18n-lang>
+    <option value="en">EN</option>
+    <option value="es">ES</option>
+    <option value="fr">FR</option>
+    <option value="pt">PT</option>
+    <option value="it">IT</option>
+    <option value="de">DE</option>
+  </select>
+</header>
+
+<section>
+  <button class="btn" id="goBtn" data-i18n="analyze">Scan this page</button>
+  <p id="status" data-i18n="noHost">Open a local page first (http://127.0.0.1) and scan it there.</p>
+  <div id="results" style="display:none">
+    <p style="font-weight:700;margin:4px 0" data-i18n="results">Detected technologies</p>
+    <ul id="list"></ul>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="exportBtn" data-i18n="exportBtn">Copy JSON</button>
+  </div>
+  <p class="honest" data-i18n="honest"></p>
+</section>
+
+<footer data-i18n="credit">Built by Harley Vásquez</footer>
+
+<script src="i18n.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
