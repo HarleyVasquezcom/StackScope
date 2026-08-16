@@ -56,17 +56,20 @@ const check = (name, ok, detail = '') => {
   }
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let lastWaitError = '';
 const waitFor = async (fn, timeout = 12000) => {
   const start = Date.now();
+  lastWaitError = '';
   while (Date.now() - start < timeout) {
     try {
       const v = await fn();
       if (v) return v;
     } catch (e) {
-      /* retry */
+      lastWaitError = (e && e.message) || String(e);
     }
     await sleep(150);
   }
+  if (lastWaitError) console.log('  (last error while waiting: ' + lastWaitError + ')');
   return null;
 };
 const getAll = async (p) => (await p.evaluate(() => chrome.storage.local.get(null)));
@@ -178,8 +181,10 @@ try {
       const v = await popup.evaluate(() => window.__lastResult || null);
       return v;
     }, 15000);
-    check('scan returns a result', !!r && Array.isArray(r.result && r.result.found), JSON.stringify(r && r.result && r.result.count));
-    if (r && r.result) {
+    check('scan returns a result', !!r && Array.isArray(r.result && r.result.found), r ? JSON.stringify(r.result && r.result.count) : ('no result; ' + (lastWaitError || 'timed out')));
+    if (!r || !r.result) {
+      check('scan result is inspectable', false, lastWaitError || 'popup never exposed window.__lastResult');
+    } else {
       const found = r.result.found;
       const get = (nm) => found.find((x) => x.name.toLowerCase() === nm.toLowerCase());
       check('Gatsby (meta generator) detected at 1.0', r.result.count === found.length, '');
@@ -240,10 +245,7 @@ try {
       const v = await popup.evaluate(() => window.__lastResult || null);
       return v;
     }, 15000);
-    if (r && r.result) {
-      const noneEl = await popup.evaluate(() => document.querySelector('.empty') ? true : null);
-      check('re-scanned after i18n loop still works', r.result.count >= 5, JSON.stringify(r.result && r.result.count));
-    }
+    check('re-scanned after i18n loop still works', !!(r && r.result && r.result.count >= 5), r && r.result ? JSON.stringify(r.result.count) : ('no result; ' + (lastWaitError || 'timed out')));
   }
 
   // ---------- DEFAULTS AFTER WIPE ----------
@@ -316,6 +318,8 @@ try {
 
   check('no JS errors in popup', popupErrors.length === 0, popupErrors.join(' | '));
   check('no JS errors on fixture page', pageErrors.length === 0, pageErrors.join(' | '));
+} catch (e) {
+  check('probe ran to completion', false, (e && e.stack) || String(e));
 } finally {
   safeClose(popup);
   safeClose(page);

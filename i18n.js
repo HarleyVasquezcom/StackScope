@@ -127,6 +127,7 @@ async function __stNow() {
     const s = await chrome.storage.local.get(KEY);
     lang = s[KEY];
   } catch (e) {
+    console.warn('StackScope: reading ' + KEY + ' from storage failed, falling back to the browser language', e);
     lang = undefined;
   }
   if (typeof lang !== 'string' || !SUPPORTED.includes(lang)) {
@@ -166,10 +167,18 @@ async function __stApply(root) {
   const langSel = root.querySelector('[data-i18n-lang]');
   if (langSel) {
     langSel.value = CURRENT;
-    langSel.addEventListener('change', async () => {
-      await chrome.storage.local.set({ [KEY]: langSel.value });
-      await __stApply(root);
-    });
+    if (!langSel.hasAttribute('data-i18n-bound')) {
+      langSel.setAttribute('data-i18n-bound', '');
+      langSel.addEventListener('change', () => {
+        const picked = langSel.value;
+        chrome.storage.local.set({ [KEY]: picked })
+          .then(() => __stApply(root))
+          .catch((e) => {
+            console.error('StackScope: persisting the language selection failed', e);
+            langSel.value = CURRENT;
+          });
+      });
+    }
   }
   const title = root.querySelector('title');
   if (title && d.name) title.textContent = d.name;

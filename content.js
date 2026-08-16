@@ -97,9 +97,14 @@
       try {
         sendResponse({ result: __stScan() });
       } catch (e) {
-        sendResponse({ error: String(e && e.message || e) });
+        const detail = (e && e.message) || String(e);
+        console.error('StackScope: scan of this page failed', e);
+        sendResponse({ error: 'st:scan failed: ' + detail });
       }
       return false;
+    }
+    if (msg && typeof msg.type === 'string') {
+      sendResponse({ error: 'st:unknown-message-type: ' + msg.type });
     }
     return false;
   });

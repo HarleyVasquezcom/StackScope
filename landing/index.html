@@ -136,21 +136,37 @@
         honest: 'StackScope sendet keine Telemetrie: es werden nur Seiten von <code>http://127.0.0.1/*</code> analysiert, nie werden Daten außerhalb des Hosts übertragen.', langLabel: 'Sprache:'
       }
     };
-    const LANG = I18N[localStorage.getItem('stackscope.landingLang') || 'en'] || I18N.en;
-    document.querySelectorAll('[data-i18n]').forEach((el) => {
-      const key = el.getAttribute('data-i18n');
-      if (LANG[key]) { el.innerHTML = LANG[key]; }
-    });
-    const sel = document.querySelector('[data-i18n-lang]');
-    if (sel) sel.value = (localStorage.getItem('stackscope.landingLang') || 'en');
-    window.setLang = function (v) {
-      localStorage.setItem('stackscope.landingLang', v);
-      const lang = I18N[v] || I18N.en;
+    const STORE_KEY = 'stackscope.landingLang';
+    const readLang = () => {
+      try {
+        return localStorage.getItem(STORE_KEY) || 'en';
+      } catch (e) {
+        console.warn('StackScope: localStorage is unavailable, defaulting to English', e);
+        return 'en';
+      }
+    };
+    const writeLang = (v) => {
+      try {
+        localStorage.setItem(STORE_KEY, v);
+        return true;
+      } catch (e) {
+        console.warn('StackScope: the language choice could not be persisted', e);
+        return false;
+      }
+    };
+    const render = (lang, sel, v) => {
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
         if (lang[key]) { el.innerHTML = lang[key]; }
       });
       if (sel) sel.value = v;
+    };
+    const current = readLang();
+    const sel = document.querySelector('[data-i18n-lang]');
+    render(I18N[current] || I18N.en, sel, I18N[current] ? current : 'en');
+    window.setLang = function (v) {
+      writeLang(v);
+      render(I18N[v] || I18N.en, sel, v);
     };
   </script>
 </body>
