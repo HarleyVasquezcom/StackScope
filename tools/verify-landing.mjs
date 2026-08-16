@@ -1,0 +1,12 @@
+import { writeFileSync } from 'fs';
+const url = process.argv[2];
+const res = await fetch(url);
+const txt = await res.text();
+const title = /<title>([^<]*)<\/title>/i.exec(txt)?.[1];
+const zip = /href="([^"]*stackscope\.zip)"/i.exec(txt)?.[1];
+const tagEs = /data-i18n="tagline">([^<]*)</i.exec(txt)?.[1];
+console.log('status', res.status);
+console.log('title', title);
+console.log('zip', zip);
+console.log('tagline(es default?)', tagEs);
+console.log('chars', txt.length);

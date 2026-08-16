@@ -5,3 +5,5 @@ _metadata/
 Thumbs.db
 .env*
 probe-o.txt
+.vercel
+.env*
