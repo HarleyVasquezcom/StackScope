@@ -4,6 +4,9 @@
   "version": "1.0.0",
   "description": "StackScope — a local technology detector for pages served from http://127.0.0.1: meta generator, known script srcs and inline markers, plus data-* attributes; with match confidence and JSON export. Everything runs locally, on the page's own DOM.",
   "permissions": ["storage", "clipboardWrite"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  },
   "action": {
     "default_popup": "popup.html",
     "default_icon": {

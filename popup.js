@@ -7,8 +7,10 @@ let lang = 'en';
 let lastResult = null;
 
 function dot(conf) {
-  const cls = conf >= 0.9 ? 'hi' : (conf >= 0.5 ? 'mid' : 'low');
-  return '<span data-st-dot class="' + cls + '"></span>';
+  const el = document.createElement('span');
+  el.setAttribute('data-st-dot', '');
+  el.className = conf >= 0.9 ? 'hi' : (conf >= 0.5 ? 'mid' : 'low');
+  return el;
 }
 
 async function copyText(text) {
@@ -43,10 +45,30 @@ function renderResult(res) {
     LIST.appendChild(li);
   } else {
     for (const it of items) {
+      const conf = typeof it.confidence === 'number' && isFinite(it.confidence) ? Math.min(Math.max(it.confidence, 0), 1) : 0;
       const li = document.createElement('li');
       li.className = 'item';
-      li.innerHTML = '<span><span class="name">' + dot(it.confidence) + it.name + '</span> <span class="kind" data-i18n="' + it.kind + '">' + window.__stT(it.kind, lang) + '</span></span>' +
-        '<span class="conf" title="' + window.__stT('evidence', lang) + ': ' + it.evidence + '">' + Math.round(it.confidence * 100) + '%</span>';
+
+      const left = document.createElement('span');
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.appendChild(dot(conf));
+      name.appendChild(document.createTextNode(String(it.name)));
+      const kind = document.createElement('span');
+      kind.className = 'kind';
+      kind.setAttribute('data-i18n', String(it.kind));
+      kind.textContent = window.__stT(it.kind, lang);
+      left.appendChild(name);
+      left.appendChild(document.createTextNode(' '));
+      left.appendChild(kind);
+
+      const pct = document.createElement('span');
+      pct.className = 'conf';
+      pct.title = window.__stT('evidence', lang) + ': ' + String(it.evidence);
+      pct.textContent = Math.round(conf * 100) + '%';
+
+      li.appendChild(left);
+      li.appendChild(pct);
       LIST.appendChild(li);
     }
   }

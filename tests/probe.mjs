@@ -12,6 +12,7 @@ const DEPLOY_URL = (process.env.STACKSCOPE_DEPLOY_URL || '').replace(/\/+$/, '')
 const EXT_FWD = EXT.replace(/\\/g, '/');
 const EXTNAME = 'StackScope';
 const FIXTURE = fs.readFileSync(path.join(EXT, 'tests', 'fixtures', 'site.html'), 'utf8');
+const XSS_FIXTURE = fs.readFileSync(path.join(EXT, 'tests', 'fixtures', 'xss.html'), 'utf8');
 
 const EXPECTED_LABELS = {
   tagline: {
@@ -81,6 +82,9 @@ const server = http.createServer((req, res) => {
   if (p === '/site.html') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(FIXTURE);
+  } else if (p === '/xss.html') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(XSS_FIXTURE);
   } else if (p.endsWith('.min.js') || p.endsWith('.css.js')) {
     res.writeHead(200, { 'Content-Type': 'text/javascript' });
     res.end('// ok\n');
@@ -95,6 +99,7 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const PORT = server.address().port;
 const SITE_PAGE = 'http://127.0.0.1:' + PORT + '/site.html';
+const XSS_PAGE = 'http://127.0.0.1:' + PORT + '/xss.html';
 
 // ---------- BASELINE ----------
 console.log('baseline');
@@ -106,6 +111,7 @@ console.log('baseline');
   check('no background SW', !m.background, JSON.stringify(m.background || null));
   check('content script matches only local fixture host', JSON.stringify(m.content_scripts[0].matches) === JSON.stringify(['http://127.0.0.1/*']), JSON.stringify(m.content_scripts[0].matches));
   check('action popup present', !!m.action && m.action.default_popup === 'popup.html');
+  check('extension pages CSP restricts scripts to self', !!m.content_security_policy && /script-src 'self'/.test(m.content_security_policy.extension_pages || ''), JSON.stringify(m.content_security_policy || null));
 }
 
 // ---------- PREFLIGHT ----------
@@ -191,6 +197,33 @@ try {
       check('confidence ordering: highest first', found[0].confidence === 1.0, found[0].name + ' ' + found[0].confidence);
       check('confidence values do not exceed 1.00', found.every((x) => x.confidence <= 1.0 && x.confidence >= 0), '');
     }
+  }
+
+  // ---------- HOSTILE PAGE (XSS regression) ----------
+  console.log('hostile page');
+  {
+    const hostile = await browser.newPage();
+    await hostile.goto(XSS_PAGE, { waitUntil: 'load' });
+    await hostile.bringToFront();
+    await sleep(600);
+    await popup.evaluate(() => { window.__lastResult = null; window.__stPwned = undefined; });
+    await popup.evaluate(() => document.getElementById('goBtn').click());
+    const r = await waitFor(async () => popup.evaluate(() => window.__lastResult || null), 15000);
+    check('hostile page scanned', !!r && !!r.result, JSON.stringify(r && r.result && r.result.count));
+    const dom = await popup.evaluate(() => ({
+      injected: document.querySelectorAll('#list img, #list script').length,
+      pwned: !!window.__stPwned,
+      titleHasPayload: Array.from(document.querySelectorAll('#list .conf')).some((el) => el.title.includes('onerror')),
+      textHasPayload: (document.getElementById('list').textContent || '').includes('onerror'),
+    }));
+    check('no markup injected from hostile page evidence', dom.injected === 0 && !dom.pwned, JSON.stringify(dom));
+    check('hostile payload kept as inert text (title attribute)', dom.titleHasPayload && !dom.textHasPayload, JSON.stringify(dom));
+    safeClose(hostile);
+    await page.bringToFront();
+    await sleep(300);
+    await popup.evaluate(() => { window.__lastResult = null; });
+    await popup.evaluate(() => document.getElementById('goBtn').click());
+    await waitFor(async () => popup.evaluate(() => window.__lastResult || null), 15000);
   }
 
   // ---------- EXPORT JSON ----------
