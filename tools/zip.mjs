@@ -22,10 +22,19 @@ fs.mkdirSync(path.dirname(OUT), { recursive: true });
 
 const archive = archiver('zip', { zlib: { level: 9 } });
 const stream = fs.createWriteStream(OUT);
+const done = new Promise((resolve, reject) => {
+  stream.on('close', resolve);
+  stream.on('error', reject);
+  archive.on('error', reject);
+  archive.on('warning', reject);
+});
 archive.pipe(stream);
 
 for (const entry of FILES) {
   const abs = path.join(ROOT, entry);
+  if (!fs.existsSync(abs)) {
+    throw new Error('cannot package missing entry: ' + abs);
+  }
   const stat = fs.statSync(abs);
   if (stat.isDirectory()) {
     const name = path.basename(entry);
@@ -36,10 +45,7 @@ for (const entry of FILES) {
 }
 
 await archive.finalize();
-await new Promise((resolve, reject) => {
-  stream.on('close', resolve);
-  stream.on('error', reject);
-});
+await done;
 
 fs.mkdirSync(path.dirname(LANDING), { recursive: true });
 fs.copyFileSync(OUT, LANDING);

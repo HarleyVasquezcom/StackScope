@@ -11,24 +11,32 @@ function dot(conf) {
   return '<span data-st-dot class="' + cls + '"></span>';
 }
 
+function errText(e) {
+  if (e instanceof Error && e.message) return e.message;
+  if (e && typeof e === 'object' && typeof e.message === 'string' && e.message) return e.message;
+  return String(e);
+}
+
 async function copyText(text) {
+  let reason = '';
   try {
     await navigator.clipboard.writeText(text);
-    return true;
+    return { ok: true, error: '' };
   } catch (e) {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      return ok;
-    } catch (e2) {
-      return false;
-    }
+    reason = errText(e);
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return { ok, error: ok ? '' : reason || 'execCommand("copy") returned false' };
+  } catch (e2) {
+    return { ok: false, error: reason ? reason + '; ' + errText(e2) : errText(e2) };
   }
 }
 
@@ -67,15 +75,23 @@ async function runScan() {
       return;
     }
     const resp = await chrome.tabs.sendMessage(tab.id, { type: 'st:scan' });
-    if (!resp || resp.error || !resp.result) {
-      STATUS.textContent = String(resp && (resp.error || 'st:error'));
+    if (!resp) {
+      STATUS.textContent = window.__stT('noHost', lang);
+      return;
+    }
+    if (resp.error || !resp.result) {
+      STATUS.textContent = resp.error ? String(resp.error) : 'st:scan returned no result';
       return;
     }
     lastResult = resp;
     window.__lastResult = resp;
     renderResult(resp);
   } catch (e) {
-    STATUS.textContent = String(e && e.message || e);
+    const msg = errText(e);
+    console.error('StackScope: scan failed', e);
+    STATUS.textContent = /establish connection|Receiving end does not exist/i.test(msg)
+      ? window.__stT('noHost', lang)
+      : msg;
   } finally {
     btn.disabled = false;
     btn.textContent = original;
@@ -83,18 +99,31 @@ async function runScan() {
 }
 
 (async () => {
-  await window.__stApply(document);
-  lang = await window.__stNow();
+  try {
+    await window.__stApply(document);
+    lang = await window.__stNow();
+  } catch (e) {
+    console.error('StackScope: localization failed', e);
+    STATUS.textContent = errText(e);
+  }
 
   $('goBtn').addEventListener('click', (evt) => {
     evt.preventDefault();
-    runScan();
+    runScan().catch((e) => {
+      console.error('StackScope: scan failed', e);
+      STATUS.textContent = errText(e);
+    });
   });
-  $('exportBtn').addEventListener('click', async (evt) => {
+  $('exportBtn').addEventListener('click', (evt) => {
     evt.preventDefault();
     if (!lastResult) return;
-    const ok = await copyText(JSON.stringify(lastResult.result, null, 2));
-    $('exportBtn').textContent = ok ? '\u2713' : '!';
-    setTimeout(() => { $('exportBtn').textContent = window.__stT('exportBtn', lang); }, 900);
+    copyText(JSON.stringify(lastResult.result, null, 2)).then(({ ok, error }) => {
+      if (!ok) {
+        console.error('StackScope: copy to clipboard failed: ' + error);
+        STATUS.textContent = error;
+      }
+      $('exportBtn').textContent = ok ? '\u2713' : '!';
+      setTimeout(() => { $('exportBtn').textContent = window.__stT('exportBtn', lang); }, 900);
+    });
   });
 })();
