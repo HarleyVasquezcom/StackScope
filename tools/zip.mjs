@@ -1,10 +1,8 @@
 import archiver from 'archiver';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { SLUG, fromRoot } from './paths.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SLUG = path.basename(ROOT);
 const FILES = [
   'manifest.json',
   'i18n.js',
@@ -15,8 +13,8 @@ const FILES = [
   'README.md',
 ];
 const FIXED_DATE = new Date('2026-08-16T00:00:00Z');
-const OUT = path.join(ROOT, 'dist', SLUG + '.zip');
-const LANDING = path.join(ROOT, 'landing', SLUG + '.zip');
+const OUT = fromRoot('dist', SLUG + '.zip');
+const LANDING = fromRoot('landing', SLUG + '.zip');
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 
@@ -25,7 +23,7 @@ const stream = fs.createWriteStream(OUT);
 archive.pipe(stream);
 
 for (const entry of FILES) {
-  const abs = path.join(ROOT, entry);
+  const abs = fromRoot(entry);
   const stat = fs.statSync(abs);
   if (stat.isDirectory()) {
     const name = path.basename(entry);

@@ -136,21 +136,20 @@
         honest: 'StackScope sendet keine Telemetrie: es werden nur Seiten von <code>http://127.0.0.1/*</code> analysiert, nie werden Daten außerhalb des Hosts übertragen.', langLabel: 'Sprache:'
       }
     };
-    const LANG = I18N[localStorage.getItem('stackscope.landingLang') || 'en'] || I18N.en;
-    document.querySelectorAll('[data-i18n]').forEach((el) => {
-      const key = el.getAttribute('data-i18n');
-      if (LANG[key]) { el.innerHTML = LANG[key]; }
-    });
+    const STORAGE_KEY = 'stackscope.landingLang';
     const sel = document.querySelector('[data-i18n-lang]');
-    if (sel) sel.value = (localStorage.getItem('stackscope.landingLang') || 'en');
-    window.setLang = function (v) {
-      localStorage.setItem('stackscope.landingLang', v);
-      const lang = I18N[v] || I18N.en;
+    function applyLang(code) {
+      const lang = I18N[code] || I18N.en;
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
         if (lang[key]) { el.innerHTML = lang[key]; }
       });
-      if (sel) sel.value = v;
+      if (sel) sel.value = code;
+    }
+    applyLang(localStorage.getItem(STORAGE_KEY) || 'en');
+    window.setLang = function (v) {
+      localStorage.setItem(STORAGE_KEY, v);
+      applyLang(v);
     };
   </script>
 </body>

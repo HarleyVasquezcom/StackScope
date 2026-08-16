@@ -1,15 +1,15 @@
 (() => {
   const META = [
-    ['WordPress', /wordpress/i, 'meta'],
-    ['Sitemap', /sitemap/i, 'meta'],
-    ['Gatsby', /gatsby/i, 'meta'],
-    ['Hugo', /\bhugo\b/i, 'meta'],
-    ['Next.js', /next\.js|nextjs/i, 'meta'],
-    ['Jekyll', /jekyll/i, 'meta'],
-    ['Drupal', /drupal/i, 'meta'],
-    ['Joomla', /joomla/i, 'meta'],
-    ['VuePress', /vuepress/i, 'meta'],
-    ['Blogger', /blogger/i, 'meta'],
+    ['WordPress', /wordpress/i, 1.0],
+    ['Sitemap', /sitemap/i, 1.0],
+    ['Gatsby', /gatsby/i, 1.0],
+    ['Hugo', /\bhugo\b/i, 1.0],
+    ['Next.js', /next\.js|nextjs/i, 1.0],
+    ['Jekyll', /jekyll/i, 1.0],
+    ['Drupal', /drupal/i, 1.0],
+    ['Joomla', /joomla/i, 1.0],
+    ['VuePress', /vuepress/i, 1.0],
+    ['Blogger', /blogger/i, 1.0],
   ];
   const SCRIPT_SRC = [
     ['jQuery', /jquery/i, 0.85],
@@ -34,55 +34,45 @@
     ['Hotjar', /hotjar/i, 0.65],
     ['Font Awesome', /kit\.fontawesome|fontawesome/i, 0.65],
   ];
+  const ATTRIBUTE_CONFIDENCE = 0.45;
+
+  const slugify = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
   function __stScan() {
     const doc = document;
     const found = [];
     const seen = new Set();
 
+    const add = (name, kind, confidence, evidence) => {
+      if (seen.has(name)) return;
+      seen.add(name);
+      found.push({ name, kind, slug: slugify(name), confidence, evidence });
+    };
+    const addMatches = (signatures, text, kind, evidence) => {
+      for (const [name, re, conf] of signatures) {
+        if (re.test(text)) add(name, kind, conf, evidence);
+      }
+    };
+
     const gen = doc.querySelector('meta[name="generator"]');
     if (gen) {
       const content = (gen.getAttribute('content') || '').trim();
-      if (content) {
-        for (const [name, re] of META) {
-          if (re.test(content) && !seen.has(name)) {
-            seen.add(name);
-            found.push({ name, kind: 'meta', slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), confidence: 1.0, evidence: 'meta[name=generator] content="' + content + '"' });
-          }
-        }
-      }
+      if (content) addMatches(META, content, 'meta', 'meta[name=generator] content="' + content + '"');
     }
 
-    const scripts = Array.from(doc.querySelectorAll('script[src]'));
-    for (const s of scripts) {
+    for (const s of doc.querySelectorAll('script[src]')) {
       const src = s.getAttribute('src') || '';
-      for (const [name, re, conf] of SCRIPT_SRC) {
-        if (re.test(src) && !seen.has(name)) {
-          seen.add(name);
-          found.push({ name, kind: 'script', slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), confidence: conf, evidence: 'script[src] ' + src });
-        }
-      }
+      addMatches(SCRIPT_SRC, src, 'script', 'script[src] ' + src);
     }
 
-    const inlines = Array.from(doc.querySelectorAll('script:not([src])'));
-    for (const s of inlines) {
+    for (const s of doc.querySelectorAll('script:not([src])')) {
       const txt = s.textContent || '';
-      if (!txt) continue;
-      for (const [name, re, conf] of INLINE) {
-        if (re.test(txt) && !seen.has(name)) {
-          seen.add(name);
-          found.push({ name, kind: 'inline', slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), confidence: conf, evidence: 'inline script marker' });
-        }
-      }
+      if (txt) addMatches(INLINE, txt, 'inline', 'inline script marker');
     }
 
     const ds = doc.documentElement.dataset;
     for (const key of Object.keys(ds)) {
-      const slug = 'data-' + key;
-      if (!seen.has(slug)) {
-        seen.add(slug);
-        found.push({ name: slug, kind: 'attribute', slug, confidence: 0.45, evidence: 'documentElement.dataset.' + key + '="' + ds[key] + '"' });
-      }
+      add('data-' + key, 'attribute', ATTRIBUTE_CONFIDENCE, 'documentElement.dataset.' + key + '="' + ds[key] + '"');
     }
 
     found.sort((a, b) => b.confidence - a.confidence || a.name.localeCompare(b.name));
