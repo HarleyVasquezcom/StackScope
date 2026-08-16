@@ -46,7 +46,7 @@ The probe launches Chrome, loads the unpacked extension on a `http://127.0.0.1` 
 
 ## Landing
 
-Live at <https://stackscope-PLACEHOLDER.vercel.app> (Vercel).
+Live at <https://stackscope-five.vercel.app> (Vercel).
 
 ## Built by
 
