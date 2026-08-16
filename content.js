@@ -35,6 +35,12 @@
     ['Font Awesome', /kit\.fontawesome|fontawesome/i, 0.65],
   ];
 
+  const MAX_EVIDENCE = 200;
+  const clip = (s) => {
+    const t = String(s);
+    return t.length > MAX_EVIDENCE ? t.slice(0, MAX_EVIDENCE) + '…' : t;
+  };
+
   function __stScan() {
     const doc = document;
     const found = [];
@@ -47,7 +53,7 @@
         for (const [name, re] of META) {
           if (re.test(content) && !seen.has(name)) {
             seen.add(name);
-            found.push({ name, kind: 'meta', slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), confidence: 1.0, evidence: 'meta[name=generator] content="' + content + '"' });
+            found.push({ name, kind: 'meta', slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), confidence: 1.0, evidence: clip('meta[name=generator] content="' + content + '"') });
           }
         }
       }
@@ -59,7 +65,7 @@
       for (const [name, re, conf] of SCRIPT_SRC) {
         if (re.test(src) && !seen.has(name)) {
           seen.add(name);
-          found.push({ name, kind: 'script', slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), confidence: conf, evidence: 'script[src] ' + src });
+          found.push({ name, kind: 'script', slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), confidence: conf, evidence: clip('script[src] ' + src) });
         }
       }
     }
@@ -81,7 +87,7 @@
       const slug = 'data-' + key;
       if (!seen.has(slug)) {
         seen.add(slug);
-        found.push({ name: slug, kind: 'attribute', slug, confidence: 0.45, evidence: 'documentElement.dataset.' + key + '="' + ds[key] + '"' });
+        found.push({ name: slug, kind: 'attribute', slug, confidence: 0.45, evidence: clip('documentElement.dataset.' + key + '="' + ds[key] + '"') });
       }
     }
 
