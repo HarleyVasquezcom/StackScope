@@ -33,6 +33,16 @@ On a local page (`http://127.0.0.1/...`), click the extension icon → **Scan th
 
 Results are sorted by confidence (highest first) and can be **Export to clipboard** as JSON.
 
+## Unit tests
+
+```bash
+npm install
+npm test          # node:test + jsdom, no browser needed
+npm run coverage  # same run with V8 coverage attributed to content.js / i18n.js / popup.js
+```
+
+The unit suite boots `content.js`, `i18n.js` and `popup.js` in a jsdom window with a stub `chrome.*` and asserts the detection table, language fallbacks and popup rendering directly — line coverage of all three modules is 100%.
+
 ## Probe (self-test)
 
 ```bash

@@ -45,8 +45,29 @@ function renderResult(res) {
     for (const it of items) {
       const li = document.createElement('li');
       li.className = 'item';
-      li.innerHTML = '<span><span class="name">' + dot(it.confidence) + it.name + '</span> <span class="kind" data-i18n="' + it.kind + '">' + window.__stT(it.kind, lang) + '</span></span>' +
-        '<span class="conf" title="' + window.__stT('evidence', lang) + ': ' + it.evidence + '">' + Math.round(it.confidence * 100) + '%</span>';
+
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.innerHTML = dot(it.confidence);
+      name.appendChild(document.createTextNode(it.name));
+
+      const kind = document.createElement('span');
+      kind.className = 'kind';
+      kind.setAttribute('data-i18n', it.kind);
+      kind.textContent = window.__stT(it.kind, lang);
+
+      const left = document.createElement('span');
+      left.appendChild(name);
+      left.appendChild(document.createTextNode(' '));
+      left.appendChild(kind);
+
+      const conf = document.createElement('span');
+      conf.className = 'conf';
+      conf.title = window.__stT('evidence', lang) + ': ' + it.evidence;
+      conf.textContent = Math.round(it.confidence * 100) + '%';
+
+      li.appendChild(left);
+      li.appendChild(conf);
       LIST.appendChild(li);
     }
   }
